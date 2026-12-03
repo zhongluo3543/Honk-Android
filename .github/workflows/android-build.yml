@@ -616,6 +616,7 @@ jobs:
           readelf -h target/aarch64-linux-android/release/honk-core | grep -q 'AArch64'
 
 
+      
       - name: Validate Android module scripts
         shell: bash
         run: |
@@ -625,7 +626,8 @@ jobs:
             module/customize.sh \
             module/service.sh \
             module/post-fs-data.sh \
-            module/uninstall.sh
+            module/uninstall.sh \
+            module/action.sh
           do
             test -s "$f" || {
               echo "ERROR: missing or empty module script: $f"
@@ -637,40 +639,84 @@ jobs:
           done
 
           grep -q 'get_cellular_if' module/service.sh
-          grep -q 'SIGTERM' module/service.sh
+          grep -q 'rmnet_data' module/service.sh
           grep -q 'wan_interface' module/service.sh
+          grep -q 'Private DNS' module/service.sh
 
-          echo "Android module lifecycle checks passed"
+          grep -q 'nfqueue_enable: false' module/config.dae
+          grep -q '127.0.0.1:9527' module/config.dae
 
+          test -s module/module.prop
+          test -s module/config.dae
 
+          echo "Android module validation passed"
+
+      
       - name: Assemble KernelSU and Magisk module ZIP
+        shell: bash
         run: |
           set -euo pipefail
+
           out="$RUNNER_TEMP/dist/Honk-Android"
+
+          rm -rf "$out"
           mkdir -p "$out/bin" "$out/config" "$out/data"
-          cp module/module.prop module/customize.sh module/service.sh \
-             module/post-fs-data.sh module/uninstall.sh "$out/"
+
+          # Root module files
+          cp module/module.prop \
+             module/customize.sh \
+             module/service.sh \
+             module/post-fs-data.sh \
+             module/uninstall.sh \
+             module/action.sh \
+             "$out/"
+
+          # Default config
           cp module/config.dae "$out/config/config.dae"
-          cp "$RUNNER_TEMP/honk/target/aarch64-linux-android/release/honk-core" "$out/bin/"
-          chmod 0755 "$out/bin/honk-core" "$out/"*.sh
+
+          # Android ARM64 binary
+          cp "$RUNNER_TEMP/honk/target/aarch64-linux-android/release/honk-core" \
+             "$out/bin/honk-core"
+
+          chmod 0755 "$out/bin/honk-core"
+          chmod 0755 "$out/"*.sh
+          chmod 0600 "$out/config/config.dae"
+
+          # Build metadata
           printf '%s\n' "$HONK_SHA" > "$out/HONK_SOURCE_COMMIT"
           printf '%s\n' "${{ steps.pins.outputs.stable }}" > "$out/RUST_STABLE"
           printf '%s\n' "${{ steps.pins.outputs.nightly }}" > "$out/RUST_EBPF"
-          (cd "$out" && zip -qr "$GITHUB_WORKSPACE/Honk-Android-arm64.zip" .)
-         
-          # Verify the actual packaged service, not only the source file.
+
+          # Package
+          (
+            cd "$out"
+            zip -qr "$GITHUB_WORKSPACE/Honk-Android-arm64.zip" .
+          )
+
+          # Verify ZIP structure
+          unzip -l "$GITHUB_WORKSPACE/Honk-Android-arm64.zip"
+
           unzip -p "$GITHUB_WORKSPACE/Honk-Android-arm64.zip" \
             service.sh > "$RUNNER_TEMP/packaged-service.sh"
 
+          unzip -p "$GITHUB_WORKSPACE/Honk-Android-arm64.zip" \
+            action.sh > "$RUNNER_TEMP/packaged-action.sh"
+
           test -s "$RUNNER_TEMP/packaged-service.sh"
+          test -s "$RUNNER_TEMP/packaged-action.sh"
+
           sh -n "$RUNNER_TEMP/packaged-service.sh"
+          sh -n "$RUNNER_TEMP/packaged-action.sh"
 
           grep -q 'get_cellular_if' \
             "$RUNNER_TEMP/packaged-service.sh"
 
-          echo "Packaged service.sh verified"
+          test -s "$out/bin/honk-core"
 
-          sha256sum "$GITHUB_WORKSPACE/Honk-Android-arm64.zip" > "$GITHUB_WORKSPACE/Honk-Android-arm64.zip.sha256"
+          sha256sum "$GITHUB_WORKSPACE/Honk-Android-arm64.zip" \
+            > "$GITHUB_WORKSPACE/Honk-Android-arm64.zip.sha256"
+
+          echo "Honk Android module packaged successfully"
 
       - name: Upload installable module and build metadata
         uses: actions/upload-artifact@v4
