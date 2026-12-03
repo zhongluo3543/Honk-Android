@@ -47,6 +47,91 @@ jobs:
           echo "HONK_SHA=$(git -C "$RUNNER_TEMP/honk" rev-parse HEAD)" >> "$GITHUB_ENV"
           echo "Honk source: $(git -C "$RUNNER_TEMP/honk" rev-parse HEAD)"
 
+
+      - name: Adapt Honk Linux kernel code for Android
+        working-directory: ${{ runner.temp }}/honk
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 <<'PY'
+          from pathlib import Path
+
+          root = Path("crates/honk-core/src")
+          assert root.is_dir(), "honk-core source directory missing"
+
+          # Android uses the Linux kernel, but Rust reports target_os=android.
+          # Enable the existing Linux-kernel implementation on Android.
+          changed_files = 0
+          changed_cfgs = 0
+
+          for path in root.rglob("*.rs"):
+              source = path.read_text()
+              updated = source.replace(
+                  'target_os = "linux"',
+                  'any(target_os = "linux", target_os = "android")'
+              )
+              if updated != source:
+                  path.write_text(updated)
+                  changed_files += 1
+                  changed_cfgs += updated.count(
+                      'any(target_os = "linux", target_os = "android")'
+                  ) - source.count(
+                      'any(target_os = "linux", target_os = "android")'
+                  )
+
+          assert changed_files > 0, "No Linux cfg expressions were patched"
+
+          # Linux UAPI socket constants missing from Android libc bindings.
+          daens = root / "daens.rs"
+          source = daens.read_text()
+          source = source.replace(
+              "libc::SO_NETNS_COOKIE",
+              "SO_NETNS_COOKIE_OPT"
+          )
+          marker = "//! FD-owned daens namespace and host-link setup."
+          assert marker in source
+          if "const SO_NETNS_COOKIE_OPT" not in source:
+              source = source.replace(
+                  marker,
+                  marker + "\n\nconst SO_NETNS_COOKIE_OPT: libc::c_int = 71;",
+                  1
+              )
+          daens.write_text(source)
+
+          trace = root / "ebpf/real/receive_trace.rs"
+          source = trace.read_text()
+          source = source.replace("libc::SO_COOKIE", "SO_COOKIE_OPT")
+          marker = "//! Bounded socket-cookie registrations, synchronously armed and drained by the receive owner."
+          assert marker in source
+          if "const SO_COOKIE_OPT" not in source:
+              source = source.replace(
+                  marker,
+                  marker + "\n\nconst SO_COOKIE_OPT: libc::c_int = 57;",
+                  1
+              )
+          trace.write_text(source)
+
+          sockets = root / "control/sockets.rs"
+          source = sockets.read_text()
+          old = "            pktinfo.ipi6_ifindex,"
+          assert old in source, "IPv6 ifindex conversion location missing"
+          source = source.replace(
+              old,
+              "            pktinfo.ipi6_ifindex as u32,",
+              1
+          )
+          sockets.write_text(source)
+
+          print("Android/Linux compatibility patch applied")
+          print(f"Modified Rust files: {changed_files}")
+          print(f"Linux cfg expressions enabled: {changed_cfgs}")
+          print("SO_NETNS_COOKIE: 71")
+          print("SO_COOKIE: 57")
+          print("IPv6 ifindex conversion: fixed")
+          PY
+
+
       - name: Install native build dependencies
         run: |
           sudo apt-get update
