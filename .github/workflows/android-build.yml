@@ -199,9 +199,14 @@ jobs:
                   panic!("Google Benchmark regex guard not found");
               }
 
+              let replacement = format!(
+                  "set(HAVE_STD_REGEX 1)\n{}",
+                  regex_guard
+              );
+
               let patched_benchmark = benchmark_source.replacen(
                   regex_guard,
-                  "set(HAVE_STD_REGEX 1)\\nif(NOT HAVE_STD_REGEX AND NOT HAVE_GNU_POSIX_REGEX AND NOT HAVE_POSIX_REGEX)",
+                  &replacement,
                   1,
               );
 
