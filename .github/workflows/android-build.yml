@@ -144,6 +144,53 @@ jobs:
             echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$toolchain/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
           } >> "$GITHUB_ENV"
 
+      - name: Patch boring-sys for Android cross compilation
+        working-directory: ${{ runner.temp }}/honk
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Preparing Cargo dependencies..."
+          cargo fetch --locked --target aarch64-linux-android
+
+          echo "Locating boring-sys build script..."
+          mapfile -t FILES < <(
+            find "$HOME/.cargo" \
+              -path "*/boring-sys-*/build/main.rs" \
+              -type f
+          )
+
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "ERROR: boring-sys build/main.rs not found"
+            exit 1
+          fi
+
+          PATCHED=0
+
+          for FILE in "${FILES[@]}"; do
+            if grep -q 'define("BUILD_TESTING", "OFF")' "$FILE"; then
+              echo "Already patched: $FILE"
+              PATCHED=1
+              continue
+            fi
+
+            if grep -Fq 'let mut boringssl_cmake = cmake::Config::new(src_path);' "$FILE"; then
+              sed -i '/let mut boringssl_cmake = cmake::Config::new(src_path);/a\
+          \
+              boringssl_cmake.define("BUILD_TESTING", "OFF");' "$FILE"
+
+              echo "Patched: $FILE"
+              PATCHED=1
+            fi
+          done
+
+          if [ "$PATCHED" -eq 0 ]; then
+            echo "ERROR: Could not patch boring-sys"
+            exit 1
+          fi
+
+          echo "===== Verify patch ====="
+          grep -n -A4 -B2 'let mut boringssl_cmake' "${FILES[0]}"    
       
       - name: Build Honk Core for Android ARM64 (real eBPF + embedded Doona)
         working-directory: ${{ runner.temp }}/honk
