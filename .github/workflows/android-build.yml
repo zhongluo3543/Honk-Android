@@ -260,7 +260,68 @@ jobs:
           s = s.replace(old, new, 1)
           p.write_text(s)
 
-          # 5. Verify all expected changes.
+          
+          # 5. Android libc does not expose libc::tcp_info.
+          # Keep Linux TCP_INFO sampling on Linux; use the existing
+          # unknown_sample fallback on Android.
+          p = outbound / "transport_quality/tcp.rs"
+          s = p.read_text()
+
+          replacements = [
+              (
+                  '#[cfg(not(any(target_os = "linux", target_os = "android")))]\n'
+                  'fn read_sample',
+                  '#[cfg(any(not(target_os = "linux"), target_os = "android"))]\n'
+                  'fn read_sample'
+              ),
+              (
+                  '#[cfg(any(target_os = "linux", target_os = "android"))]\n'
+                  'fn read_sample',
+                  '#[cfg(target_os = "linux")]\n'
+                  'fn read_sample'
+              ),
+              (
+                  '#[cfg(any(target_os = "linux", target_os = "android"))]\n'
+                  'fn sample_from_info',
+                  '#[cfg(target_os = "linux")]\n'
+                  'fn sample_from_info'
+              ),
+              (
+                  '#[cfg(all(test, any(target_os = "linux", target_os = "android")))]',
+                  '#[cfg(all(test, target_os = "linux"))]'
+              ),
+          ]
+
+          for old, new in replacements:
+              count = s.count(old)
+              if count != 1:
+                  raise SystemExit(
+                      f"tcp_info cfg anchor mismatch: expected 1, found {count}: {old!r}"
+                  )
+              s = s.replace(old, new, 1)
+
+          p.write_text(s)
+
+          # Verify Android selects fallback, not libc::tcp_info.
+          assert (
+              '#[cfg(any(not(target_os = "linux"), target_os = "android"))]\n'
+              'fn read_sample'
+          ) in s
+          assert (
+              '#[cfg(target_os = "linux")]\n'
+              'fn read_sample'
+          ) in s
+          assert (
+              '#[cfg(target_os = "linux")]\n'
+              'fn sample_from_info'
+          ) in s
+
+          print("Android TCP_INFO compatibility patch applied")
+          print("Android: unknown_sample fallback")
+          print("Linux: native TCP_INFO sampling retained")
+
+
+          # 6. Verify all expected changes.
           sockets = (core / "control/sockets.rs").read_text()
           util = (outbound / "util.rs").read_text()
           lifecycle = (core / "control/lifecycle.rs").read_text()
