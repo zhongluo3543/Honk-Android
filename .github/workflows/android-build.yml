@@ -55,8 +55,11 @@ jobs:
             cmake libclang-dev binutils git curl ca-certificates zstd \
             unzip zip
 
-      - name: Install Android SDK and NDK
-        uses: android-actions/setup-android@v3
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+         packages: platform-tools
+    
 
       - name: Install pinned Android NDK
         run: |
