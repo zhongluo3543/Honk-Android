@@ -1,0 +1,30 @@
+# Honk Android Edition starter config.
+# service.sh manages wan_interface only, selecting an active rmnet_data* route.
+global {
+    wan_interface: 'rmnet_data4'
+    log_level: info
+    log_file: 'honk.log'
+    data_dir: '/data/adb/honk-android/data'
+    dial_mode: domain
+    bootstrap_resolver: '119.29.29.29:53'
+    auto_config_kernel_parameter: true
+
+    # This phone-only WAN deployment does not proxy LAN-forwarded UDP.
+    # Android kernels commonly omit nftables NFQUEUE support.
+    nfqueue_enable: false
+}
+
+# Add nodes/subscriptions and routing in Doona after first sign-in.
+routing {
+    fallback: direct
+}
+
+experimental {
+    native_api {
+        enabled: true
+        listen: '127.0.0.1:9527'
+        password_auth: true
+        config_write: true
+        ui: 'embedded'
+    }
+}

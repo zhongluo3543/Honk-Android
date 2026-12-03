@@ -1,0 +1,6 @@
+id=honk-android
+name=Honk Android Edition
+version=0.1.0-dev
+versionCode=100
+author=Honk-Android contributors
+description=Root transparent proxy module for Android ARM64. Requires a compatible Linux 6.12+ kernel and Honk eBPF runtime support.

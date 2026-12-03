@@ -1,0 +1,190 @@
+name: Honk-Android build
+
+on:
+  workflow_dispatch:
+    inputs:
+      honk_ref:
+        description: "daeuniverse/honk branch, tag, or commit to build"
+        required: true
+        default: "main"
+        type: string
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/android-build.yml"
+      - "module/**"
+      - "README.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: honk-android-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  ANDROID_NDK_VERSION: "27.2.12479018"
+  ANDROID_API_LEVEL: "26"
+
+jobs:
+  build:
+    name: Build ARM64 Android Root module
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout Honk-Android packaging
+        uses: actions/checkout@v4
+
+      - name: Checkout official Honk source
+        env:
+          HONK_REF: ${{ inputs.honk_ref || 'main' }}
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none https://github.com/daeuniverse/honk.git "$RUNNER_TEMP/honk"
+          git -C "$RUNNER_TEMP/honk" fetch --depth=1 origin "$HONK_REF"
+          git -C "$RUNNER_TEMP/honk" checkout --detach FETCH_HEAD
+          echo "HONK_SHA=$(git -C "$RUNNER_TEMP/honk" rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "Honk source: $(git -C "$RUNNER_TEMP/honk" rev-parse HEAD)"
+
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential clang llvm libbpf-dev pkg-config \
+            cmake libclang-dev binutils git curl ca-certificates zstd \
+            unzip zip
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install pinned Android NDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "ndk;${ANDROID_NDK_VERSION}"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Read upstream Rust toolchains and bpf-linker pin
+        id: pins
+        working-directory: ${{ runner.temp }}/honk
+        run: |
+          set -euo pipefail
+          stable=$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' rust-toolchain.toml | head -1)
+          nightly=$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' crates/honk-ebpf/rust-toolchain.toml | head -1)
+          linker=$(sed -n 's/^BPF_LINKER_VERSION=//p' .github/ci/pins.env | head -1)
+          linker_sha=$(sed -n 's/^BPF_LINKER_SHA256=//p' .github/ci/pins.env | head -1)
+          test -n "$stable" && test -n "$nightly" && test -n "$linker" && test -n "$linker_sha"
+          echo "stable=$stable" >> "$GITHUB_OUTPUT"
+          echo "nightly=$nightly" >> "$GITHUB_OUTPUT"
+          echo "linker=$linker" >> "$GITHUB_OUTPUT"
+          echo "linker_sha=$linker_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Install upstream-pinned Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.pins.outputs.stable }}
+
+      - name: Install upstream-pinned Rust nightly for eBPF
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.pins.outputs.nightly }}
+          components: rust-src, llvm-tools
+
+      - name: Add Android Rust target
+        run: rustup target add aarch64-linux-android --toolchain "${{ steps.pins.outputs.stable }}"
+
+      - name: Install pinned bpf-linker
+        env:
+          BPF_LINKER_VERSION: ${{ steps.pins.outputs.linker }}
+          BPF_LINKER_SHA256: ${{ steps.pins.outputs.linker_sha }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors \
+            -o "$RUNNER_TEMP/bpf-linker.tar.zst" \
+            "https://github.com/aya-rs/bpf-linker/releases/download/v${BPF_LINKER_VERSION}/bpf-linker-x86_64-unknown-linux-musl.tar.zst"
+          echo "${BPF_LINKER_SHA256}  $RUNNER_TEMP/bpf-linker.tar.zst" | sha256sum -c -
+          zstd -dc "$RUNNER_TEMP/bpf-linker.tar.zst" | tar -xf - -C "$HOME/.cargo/bin"
+          bpf-linker --version
+
+      - name: Build and verify target-independent eBPF object
+        working-directory: ${{ runner.temp }}/honk/crates/honk-ebpf
+        env:
+          EBPF_TOOLCHAIN: ${{ steps.pins.outputs.nightly }}
+        run: |
+          set -euo pipefail
+          unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
+          cargo "+${EBPF_TOOLCHAIN}" build --release \
+            -Zbuild-std=core --target bpfel-unknown-none
+          obj=target/bpfel-unknown-none/release/honk-ebpf
+          readelf -S "$obj" | grep -q '\.BTF'
+          printf '%s' "$EBPF_TOOLCHAIN" > "${obj}.toolchain"
+
+      - name: Fetch pinned embedded Doona and Doona Lite
+        working-directory: ${{ runner.temp }}/honk
+        run: |
+          set -euo pipefail
+          ui_dir="$(ci/fetch-doona.sh)"
+          test -f "$ui_dir/index.html"
+          test -f "${ui_dir%/}-lite/index.html"
+          echo "HONK_DOONA_DIR=$ui_dir" >> "$GITHUB_ENV"
+
+      - name: Configure Android NDK cross compiler
+        run: |
+          set -euo pipefail
+          toolchain="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$toolchain/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
+          {
+            echo "CC_aarch64-linux-android=$toolchain/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
+            echo "CXX_aarch64-linux-android=$toolchain/aarch64-linux-android${ANDROID_API_LEVEL}-clang++"
+            echo "AR_aarch64-linux-android=$toolchain/llvm-ar"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$toolchain/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
+          } >> "$GITHUB_ENV"
+
+      - name: Build Honk Core for Android ARM64 (real eBPF + embedded Doona)
+        working-directory: ${{ runner.temp }}/honk
+        env:
+          RUSTFLAGS: ""
+          CARGO_ENCODED_RUSTFLAGS: ""
+        run: |
+          set -euo pipefail
+          cargo build --release -p honk-core \
+            --no-default-features \
+            --features ebpf,clash-api,native-ui,rprx \
+            --target aarch64-linux-android
+          file target/aarch64-linux-android/release/honk-core
+          readelf -h target/aarch64-linux-android/release/honk-core | grep -q 'AArch64'
+
+      - name: Assemble KernelSU and Magisk module ZIP
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/dist/Honk-Android"
+          mkdir -p "$out/bin" "$out/config" "$out/data"
+          cp module/module.prop module/customize.sh module/service.sh \
+             module/post-fs-data.sh module/uninstall.sh "$out/"
+          cp module/config.dae "$out/config/config.dae"
+          cp "$RUNNER_TEMP/honk/target/aarch64-linux-android/release/honk-core" "$out/bin/"
+          chmod 0755 "$out/bin/honk-core" "$out/"*.sh
+          printf '%s\n' "$HONK_SHA" > "$out/HONK_SOURCE_COMMIT"
+          printf '%s\n' "${{ steps.pins.outputs.stable }}" > "$out/RUST_STABLE"
+          printf '%s\n' "${{ steps.pins.outputs.nightly }}" > "$out/RUST_EBPF"
+          (cd "$out" && zip -qr "$GITHUB_WORKSPACE/Honk-Android-arm64.zip" .)
+          sha256sum "$GITHUB_WORKSPACE/Honk-Android-arm64.zip" > "$GITHUB_WORKSPACE/Honk-Android-arm64.zip.sha256"
+
+      - name: Upload installable module and build metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: Honk-Android-arm64
+          path: |
+            Honk-Android-arm64.zip
+            Honk-Android-arm64.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release on version tags
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            Honk-Android-arm64.zip
+            Honk-Android-arm64.zip.sha256
