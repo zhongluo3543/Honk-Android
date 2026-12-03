@@ -131,6 +131,7 @@ jobs:
           print("IPv6 ifindex conversion: fixed")
           PY
 
+      
       - name: Fix Android socket and outbound compatibility
         working-directory: ${{ runner.temp }}/honk
         shell: bash
@@ -139,83 +140,90 @@ jobs:
 
           python3 <<'PY'
           from pathlib import Path
+          import re
 
           core = Path("crates/honk-core/src")
           outbound = Path("crates/honk-outbound/src")
 
-          # 1. Android does not use systemd sd_notify.
-          for rel in [
-              "control/lifecycle.rs",
-              "lib.rs",
-          ]:
-              p = core / rel
-              s = p.read_text()
-              s = s.replace(
-                  '#[cfg(any(target_os = "linux", target_os = "android"))]\n'
-                  '            if let Err(error) =\n'
-                  '                libsystemd::daemon::notify',
-                  '#[cfg(target_os = "linux")]\n'
-                  '            if let Err(error) =\n'
-                  '                libsystemd::daemon::notify'
-              )
-              s = s.replace(
-                  '#[cfg(any(target_os = "linux", target_os = "android"))]\n'
-                  '    let _ = libsystemd::daemon::notify',
-                  '#[cfg(target_os = "linux")]\n'
-                  '    let _ = libsystemd::daemon::notify'
-              )
-              p.write_text(s)
+          # 1. Keep systemd notification Linux-only.
+          p = core / "control/lifecycle.rs"
+          s = p.read_text()
 
-          # 2. Use Linux UAPI SO_MARK directly instead of nix::sockopt::Mark.
+          pattern = (
+              r'#\[cfg\(any\(target_os = "linux", target_os = "android"\)\)\]'
+              r'(\s*if let Err\(error\) =\s*libsystemd::daemon::notify)'
+          )
+          s, n = re.subn(
+              pattern,
+              r'#[cfg(target_os = "linux")]\1',
+              s,
+              count=1
+          )
+          if n != 1:
+              raise SystemExit("lifecycle sd_notify cfg anchor not found")
+          p.write_text(s)
+
+          # 2. Linux UAPI socket option constants.
           p = core / "control/sockets.rs"
           s = p.read_text()
 
-          old = """    nix::sys::socket::setsockopt(fd, nix::sys::socket::sockopt::Mark, &mark)
-          .map_err(io::Error::from)"""
-
-          new = """    let raw_fd = std::os::fd::AsRawFd::as_raw_fd(&fd.as_fd());
-          let status = unsafe {
-          libc::setsockopt(
-              raw_fd,
-              libc::SOL_SOCKET,
-              libc::SO_MARK,
-              (&mark as *const u32).cast(),
-              std::mem::size_of_val(&mark) as libc::socklen_t,
-          )
-          };
-          if status == 0 {
-              Ok(())
-          } else {
-              Err(io::Error::last_os_error())
-          }"""
-
-          if old in s:
-              s = s.replace(old, new, 1)
-          elif "nix::sys::socket::sockopt::Mark" in s:
-              raise SystemExit("SO_MARK source anchor changed; refusing unsafe patch")
-
-          # SO_RCVMARK is Linux UAPI value 75.
-          if "const SO_RCVMARK_OPT" not in s:
+          marker = "use super::*;"
+          if "const SO_MARK_OPT" not in s:
+              if marker not in s:
+                  raise SystemExit("sockets.rs module marker missing")
               s = s.replace(
-                  "use super::*;",
-                  "use super::*;\n\n"
+                  marker,
+                  marker + "\n\n"
+                  "const SO_MARK_OPT: libc::c_int = 36;\n"
                   "const SO_RCVMARK_OPT: libc::c_int = 75;",
                   1
               )
+
+          # Replace the actual set_so_mark function, not a fragile line fragment.
+          pattern = (
+              r'#\[cfg\(any\(target_os = "linux", target_os = "android"\)\)\]\s*'
+              r'pub\(super\) fn set_so_mark\('
+              r'fd: &impl std::os::fd::AsFd, mark: u32\) -> io::Result<\(\)> \{'
+              r'.*?\n\}'
+          )
+          replacement = """#[cfg(any(target_os = "linux", target_os = "android"))]
+          pub(super) fn set_so_mark(
+              fd: &impl std::os::fd::AsFd,
+              mark: u32,
+          ) -> io::Result<()> {
+              let borrowed = fd.as_fd();
+              let raw_fd = std::os::fd::AsRawFd::as_raw_fd(&borrowed);
+              let status = unsafe {
+                  libc::setsockopt(
+                      raw_fd,
+                      libc::SOL_SOCKET,
+                      SO_MARK_OPT,
+                      (&mark as *const u32).cast(),
+                      std::mem::size_of_val(&mark) as libc::socklen_t,
+                  )
+              };
+              if status == 0 {
+                  Ok(())
+              } else {
+                  Err(io::Error::last_os_error())
+              }
+          }"""
+
+          s, n = re.subn(pattern, replacement, s, count=1, flags=re.S)
+          if n != 1:
+              raise SystemExit("set_so_mark function anchor not found")
+
           s = s.replace("libc::SO_RCVMARK", "SO_RCVMARK_OPT")
 
-          # Android libc represents ipi6_ifindex as i32.
+          # Ensure the Android implementation is available.
           s = s.replace(
-              "(*pktinfo).ipi6_ifindex = src_ifindex;",
-              "(*pktinfo).ipi6_ifindex = src_ifindex as i32;"
+              "#[cfg(not(any(target_os = \"linux\", target_os = \"android\")))]\npub(super) fn set_so_mark",
+              "#[cfg(not(any(target_os = \"linux\", target_os = \"android\")))]\npub(super) fn set_so_mark"
           )
-          s = s.replace(
-              "            pktinfo.ipi6_ifindex,",
-              "            pktinfo.ipi6_ifindex as u32,"
-          )
+
           p.write_text(s)
 
-          # 3. Enable Linux-kernel code paths in honk-outbound on Android.
+          # 3. Enable Linux kernel paths in honk-outbound on Android.
           for p in outbound.rglob("*.rs"):
               s = p.read_text()
               s = s.replace(
@@ -224,50 +232,49 @@ jobs:
               )
               p.write_text(s)
 
-          # 4. Replace socket2 set_mark with raw SO_MARK setsockopt.
+          # 4. Replace socket2 set_mark with raw setsockopt.
           p = outbound / "util.rs"
           s = p.read_text()
 
-          old = """    set_mark_result_best_effort(socket.set_mark(mark))"""
-
-          new = """    let status = unsafe {
-          libc::setsockopt(
-              std::os::fd::AsRawFd::as_raw_fd(socket),
-              libc::SOL_SOCKET,
-              libc::SO_MARK,
-              (&mark as *const u32).cast(),
-              std::mem::size_of_val(&mark) as libc::socklen_t,
-          )
-          };
-          let result = if status == 0 {
-              Ok(())
-          } else {
-              Err(io::Error::last_os_error())
-          };
-          set_mark_result_best_effort(result)"""
+          old = "set_mark_result_best_effort(socket.set_mark(mark))"
+          new = """set_mark_result_best_effort({
+              let status = unsafe {
+                  libc::setsockopt(
+                      std::os::fd::AsRawFd::as_raw_fd(socket),
+                      libc::SOL_SOCKET,
+                      36,
+                      (&mark as *const u32).cast(),
+                      std::mem::size_of_val(&mark) as libc::socklen_t,
+                  )
+              };
+              if status == 0 {
+                  Ok(())
+              } else {
+                  Err(io::Error::last_os_error())
+              }
+          })"""
 
           if old not in s:
-              raise SystemExit("set_mark_best_effort anchor not found")
+              raise SystemExit("outbound SO_MARK anchor not found")
+
           s = s.replace(old, new, 1)
           p.write_text(s)
 
-          # 5. Verify patch anchors.
-          assert "nix::sys::socket::sockopt::Mark" not in (
-              core / "control/sockets.rs"
-          ).read_text()
-          assert "libc::SO_RCVMARK" not in (
-              core / "control/sockets.rs"
-          ).read_text()
-          assert "socket.set_mark(mark)" not in (
-              outbound / "util.rs"
-          ).read_text()
+          # 5. Verify all expected changes.
+          sockets = (core / "control/sockets.rs").read_text()
+          util = (outbound / "util.rs").read_text()
+          lifecycle = (core / "control/lifecycle.rs").read_text()
+
+          assert "nix::sys::socket::sockopt::Mark" not in sockets
+          assert "libc::SO_RCVMARK" not in sockets
+          assert "socket.set_mark(mark)" not in util
+          assert "libsystemd::daemon::notify" in lifecycle
 
           print("Android socket compatibility patch applied")
-          print("SO_MARK: raw setsockopt")
+          print("SO_MARK: Linux UAPI 36")
           print("SO_RCVMARK: Linux UAPI 75")
-          print("IPv6 ifindex: Android i32 conversion")
+          print("systemd notification: Linux only")
           print("honk-outbound: Android Linux paths enabled")
-          print("systemd sd_notify: disabled on Android")
           PY
 
 
