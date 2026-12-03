@@ -320,8 +320,55 @@ jobs:
           print("Android: unknown_sample fallback")
           print("Linux: native TCP_INFO sampling retained")
 
+          
+          # 6. Keep systemd notification strictly Linux-only.
+          p = core / "lib.rs"
+          s = p.read_text()
 
-          # 6. Verify all expected changes.
+          old = (
+              '#[cfg(any(target_os = "linux", target_os = "android"))]\n'
+              '    let _ = libsystemd::daemon::notify'
+          )
+          new = (
+              '#[cfg(target_os = "linux")]\n'
+              '    let _ = libsystemd::daemon::notify'
+          )
+
+          count = s.count(old)
+          if count != 1:
+              raise SystemExit(
+                  f"libsystemd cfg anchor mismatch: expected 1, found {count}"
+              )
+
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+
+          # 7. Fix Android IPv6 pktinfo ifindex type.
+          p = core / "control/sockets.rs"
+          s = p.read_text()
+
+          old = "(*pktinfo).ipi6_ifindex = src_ifindex;"
+          new = "(*pktinfo).ipi6_ifindex = src_ifindex as i32;"
+
+          count = s.count(old)
+          if count != 1:
+              raise SystemExit(
+                  f"IPv6 ifindex anchor mismatch: expected 1, found {count}"
+              )
+
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+
+          assert new in s
+          assert '#[cfg(target_os = "linux")]\n    let _ = libsystemd::daemon::notify' in (
+              core / "lib.rs"
+          ).read_text()
+
+          print("Android libsystemd compatibility fixed")
+          print("Android IPv6 pktinfo ifindex cast fixed")
+
+
+          # 8. Verify all expected changes.
           sockets = (core / "control/sockets.rs").read_text()
           util = (outbound / "util.rs").read_text()
           lifecycle = (core / "control/lifecycle.rs").read_text()
