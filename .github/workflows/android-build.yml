@@ -144,11 +144,13 @@ jobs:
             echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$toolchain/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
           } >> "$GITHUB_ENV"
 
+      
       - name: Build Honk Core for Android ARM64 (real eBPF + embedded Doona)
         working-directory: ${{ runner.temp }}/honk
         env:
           RUSTFLAGS: ""
           CARGO_ENCODED_RUSTFLAGS: ""
+          CMAKE_TRY_COMPILE_TARGET_TYPE: STATIC_LIBRARY
         run: |
           set -euo pipefail
           cargo build --release -p honk-core \
