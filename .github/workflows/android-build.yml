@@ -145,6 +145,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       
+      
       - name: Patch boring-sys for Android cross compilation
         working-directory: ${{ runner.temp }}/honk
         shell: bash
@@ -176,39 +177,84 @@ jobs:
           path = pathlib.Path(sys.argv[1])
           source = path.read_text()
 
-          marker = 'boringssl_cmake.define("BUILD_TESTING", "OFF");'
-          patch = 'boringssl_cmake.define("HAVE_STD_REGEX", "1");'
+          # Remove the previous ineffective CMake variable override.
+          source = source.replace(
+              '    boringssl_cmake.define("HAVE_STD_REGEX", "1");\n',
+              ''
+          )
 
-          if marker not in source:
-              anchor = 'let mut boringssl_cmake = cmake::Config::new(src_path);'
+          # Inject a patch into the actual BoringSSL source CMakeLists.
+          rust_patch = r'''
+              let benchmark_cmake =
+                  src_path.join("third_party/benchmark/CMakeLists.txt");
+
+              let benchmark_source =
+                  std::fs::read_to_string(&benchmark_cmake)
+                      .expect("Cannot read Google Benchmark CMakeLists.txt");
+
+              let regex_guard =
+                  "if(NOT HAVE_STD_REGEX AND NOT HAVE_GNU_POSIX_REGEX AND NOT HAVE_POSIX_REGEX)";
+
+              if !benchmark_source.contains(regex_guard) {
+                  panic!("Google Benchmark regex guard not found");
+              }
+
+              let patched_benchmark = benchmark_source.replacen(
+                  regex_guard,
+                  "set(HAVE_STD_REGEX 1)\\nif(NOT HAVE_STD_REGEX AND NOT HAVE_GNU_POSIX_REGEX AND NOT HAVE_POSIX_REGEX)",
+                  1,
+              );
+
+              std::fs::write(&benchmark_cmake, patched_benchmark)
+                  .expect("Cannot patch Google Benchmark CMakeLists.txt");
+
+              println!("cargo:warning=Google Benchmark std::regex forced for Android");
+          '''
+
+          anchor = '    let src_path = get_boringssl_source_path(config);'
+
+          if rust_patch.strip() not in source:
               if anchor not in source:
-                  raise SystemExit("ERROR: CMake configuration anchor not found")
+                  raise SystemExit("ERROR: source path anchor not found")
+
               source = source.replace(
                   anchor,
-                  anchor + "\n\n    " + marker,
+                  anchor + "\n" + rust_patch,
                   1
               )
 
-          if patch not in source:
+          # Keep BUILD_TESTING disabled.
+          build_marker = '    boringssl_cmake.define("BUILD_TESTING", "OFF");'
+          cmake_anchor = (
+              '    let mut boringssl_cmake = cmake::Config::new(src_path);'
+          )
+
+          if build_marker not in source:
+              if cmake_anchor not in source:
+                  raise SystemExit("ERROR: CMake config anchor not found")
+
               source = source.replace(
-                  marker,
-                  marker + "\n    " + patch,
+                  cmake_anchor,
+                  cmake_anchor + "\n\n" + build_marker,
                   1
               )
-
-          if marker not in source or patch not in source:
-              raise SystemExit("ERROR: patch verification failed")
 
           path.write_text(source)
+
+          if rust_patch.strip() not in path.read_text():
+              raise SystemExit("ERROR: patch verification failed")
+
           print("PATCH OK:", path)
           PY
 
           done
 
-          echo "===== Verify all patches ====="
-          grep -n -A5 -B2 \
-            'let mut boringssl_cmake' \
-            "${FILES[0]}"
+          echo "===== Verify Rust build patch ====="
+          grep -n -A8 -B2 \
+            'benchmark_cmake' "${FILES[0]}"
+
+          grep -n 'BUILD_TESTING' "${FILES[0]}"
+
       
       - name: Build Honk Core for Android ARM64 (real eBPF + embedded Doona)
         working-directory: ${{ runner.temp }}/honk
