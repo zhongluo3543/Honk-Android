@@ -9,7 +9,7 @@
 </head>
 <body>
   <main class="shell">
-    <header><div><p class="eyebrow">ANDROID ROOT MODULE</p><h1>Honk <span>Android</span></h1><p class="sub">蜂窝数据代理 · Wi-Fi 直连</p></div><button id="refresh" class="quiet">刷新状态</button></header>
+    <header><div><p class="eyebrow">ANDROID ROOT MODULE</p><h1>Honk <span>Android</span></h1><p class="sub">默认仅代理移动数据 · Wi-Fi 直连</p></div><button id="refresh" class="quiet">刷新状态</button></header>
     <section class="status panel">
       <div class="status-head"><div><span id="dot" class="dot"></span><strong id="state">正在读取状态</strong></div><small id="updated">—</small></div>
       <pre id="status">等待 KernelSU WebUI 接口…</pre>
@@ -29,7 +29,7 @@
       <p class="hint">设置保存在 /data/adb/honk-android/honk.conf，切换后会自动重启 Honk。</p>
     </section>
     <section class="grid">
-      <article class="panel"><h2>网络策略</h2><ul><li>仅选择 rmnet_dataN / ccmniN 蜂窝接口</li><li>Wi-Fi 接口不作为代理 WAN</li><li>接口稳定变化后自动重启 Honk</li><li>Android Private DNS 不由模块修改</li></ul></article>
+      <article class="panel"><h2>默认网络策略</h2><ul><li>默认只选择 rmnet_dataN / ccmniN 蜂窝接口</li><li>默认 Wi-Fi 直连；关闭“仅移动数据代理”后可代理 Wi-Fi</li><li>接口稳定变化后自动重启 Honk</li><li>Android Private DNS 永远不由模块修改</li></ul></article>
       <article class="panel"><h2>持久化位置</h2><p><code>/data/adb/honk-android/</code></p><p>配置、节点数据与日志在模块升级时保留。</p><p><a href="http://127.0.0.1:9527/ui/">打开 Doona 面板 ↗</a></p></article>
     </section>
     <section class="panel"><h2>运行日志</h2><button id="logs" class="quiet">读取最近日志</button><pre id="log">点击读取日志</pre></section>
