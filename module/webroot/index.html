@@ -20,6 +20,14 @@
         <button data-command="diag" class="quiet">网络诊断</button>
       </div>
     </section>
+    <section class="panel">
+      <h2>外部网络策略</h2>
+      <div class="switch-row"><label for="ipv6-proxy">IPv6 代理</label><input id="ipv6-proxy" type="checkbox" checked><span id="ipv6-state">读取中</span></div>
+      <p>关闭后，所有 IPv6 目的地址强制直连；IPv6 协议栈仍保留，不会关闭系统 IPv6。</p>
+      <div class="switch-row"><label for="cellular-only">仅移动数据代理</label><input id="cellular-only" type="checkbox" checked><span id="cellular-state">读取中</span></div>
+      <p>开启时只代理 rmnet_dataN / ccmniN，Wi-Fi 直连；关闭后跟随 Android 当前默认网络，Wi-Fi 也可能进入代理。</p>
+      <p class="hint">设置保存在 /data/adb/honk-android/honk.conf，切换后会自动重启 Honk。</p>
+    </section>
     <section class="grid">
       <article class="panel"><h2>网络策略</h2><ul><li>仅选择 rmnet_dataN / ccmniN 蜂窝接口</li><li>Wi-Fi 接口不作为代理 WAN</li><li>接口稳定变化后自动重启 Honk</li><li>Android Private DNS 不由模块修改</li></ul></article>
       <article class="panel"><h2>持久化位置</h2><p><code>/data/adb/honk-android/</code></p><p>配置、节点数据与日志在模块升级时保留。</p><p><a href="http://127.0.0.1:9527/ui/">打开 Doona 面板 ↗</a></p></article>
