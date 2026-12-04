@@ -5,4 +5,3 @@ version=0.2.0
 versionCode=200
 author=Honk-Android contributors
 description=Android ARM64 Honk transparent proxy. Cellular-only interception, Wi-Fi direct, IPv4/IPv6 support.
-webui=webroot
