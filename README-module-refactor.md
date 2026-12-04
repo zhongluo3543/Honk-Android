@@ -14,7 +14,7 @@ rewriting nodes, subscriptions, groups or routing rules.
 
 | Setting | Default | Meaning |
 |---|---:|---|
-| `HONK_IPV6_PROXY` | `1` | `1`: IPv6 follows normal Honk routing rules. `0`: insert `dip(::/0) -> direct` before user routing rules. IPv6 and eBPF remain enabled. |
+| `HONK_IPV6_PROXY` | `1` | `1`: IPv6 follows normal Honk routing rules. `0`: insert `dip('::/0') -> direct` before user routing rules. IPv6 and eBPF remain enabled. |
 | `HONK_CELLULAR_ONLY` | `1` | `1`: only `rmnet_dataN` / `ccmniN` are eligible; Wi-Fi remains direct. `0`: follow Android's selected default network, so Wi-Fi can be proxied. |
 | `HONK_ALLOW_LEGACY_KERNEL` | `0` | Allow the reference 6.6 compatibility gate. Keep `0` on this device's 6.12.69 kernel. |
 | `HONK_SKIP_CGROUP` | `1` | Skip cgroup socket-identity hooks owned by Android netd. Process-name routing is unavailable. |
@@ -41,6 +41,8 @@ su -c 'honk-ctl log 120'
 
 Changing either policy switch saves `honk.conf` and restarts Honk. Direct edits to other
 settings take effect on the next restart.
+
+The default DAE config also uses `so_mark_from_dae: 0x200000`, outside Android netd's reserved low fwmark bits.
 
 ## Runtime lifecycle
 
