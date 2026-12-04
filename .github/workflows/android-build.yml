@@ -9,7 +9,7 @@ on:
         default: "main"
         type: string
   push:
-    branches: ["main"]
+    branches: ["main", "honk-android-webui-cellular-refactor"]
     paths:
       - ".github/workflows/android-build.yml"
       - "module/**"
