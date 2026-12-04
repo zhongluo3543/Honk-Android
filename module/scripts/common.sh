@@ -392,7 +392,7 @@ default_iface() {
         }' | sort -n | while read metric iface; do
             [ -n "$iface" ] || continue
             ip link show dev "$iface" >/dev/null 2>&1 || continue
-            printf '%s\\n' "$iface"
+            printf '%s\n' "$iface"
             break
         done | head -n 1
         return
@@ -400,25 +400,25 @@ default_iface() {
     if have ip; then
         for target in 223.5.5.5 8.8.8.8; do
             line=$(ip route get "$target" 2>/dev/null | head -n 1)
-            iface=$(printf '%s\\n' "$line" | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
-            if [ -n "$iface" ]; then printf '%s\\n' "$iface"; return 0; fi
+            iface=$(printf '%s\n' "$line" | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
+            if [ -n "$iface" ]; then printf '%s\n' "$iface"; return 0; fi
         done
         line=$(ip -6 route get 2001:4860:4860::8888 2>/dev/null | head -n 1)
-        iface=$(printf '%s\\n' "$line" | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
-        if [ -n "$iface" ]; then printf '%s\\n' "$iface"; return 0; fi
+        iface=$(printf '%s\n' "$line" | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
+        if [ -n "$iface" ]; then printf '%s\n' "$iface"; return 0; fi
         iface=$(ip route show default 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
-        if [ -n "$iface" ]; then printf '%s\\n' "$iface"; return 0; fi
+        if [ -n "$iface" ]; then printf '%s\n' "$iface"; return 0; fi
     fi
     return 1
 }
 
 apply_ipv6_policy() {
     [ -f "$HONK_CONF" ] || { log ERROR "missing config: $HONK_CONF"; return 1; }
-    tmp="$HONK_CONF.ipv6.$"
+    tmp="$HONK_CONF.ipv6.tmp"
     awk -v enabled="${HONK_IPV6_PROXY:-1}" '
         /# HONK-ANDROID IPV6 POLICY BEGIN/ { skip=1; next }
         /# HONK-ANDROID IPV6 POLICY END/ { skip=0; next }
-        /^[[:space:]]*routing[[:space:]]*\\{/ && !inserted {
+        /^[[:space:]]*routing[[:space:]]*\{/ && !inserted {
             print
             if (enabled != "1") {
                 print "    # HONK-ANDROID IPV6 POLICY BEGIN"
@@ -437,7 +437,9 @@ apply_ipv6_policy() {
         chmod 0600 "$tmp"
         mv -f "$tmp" "$HONK_CONF" || { rm -f "$tmp"; return 1; }
         log INFO "IPv6 proxy policy applied: ${HONK_IPV6_PROXY:-1}"
-    else rm -f "$tmp"; fi
+    else
+        rm -f "$tmp"
+    fi
     return 0
 }
 
