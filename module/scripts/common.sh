@@ -17,6 +17,10 @@ HONK_LOG=$HONK_RUN/honk.log
 HONK_SERVICE_LOG=$HONK_RUN/service.log
 HONK_DIAG=$HONK_RUN/diag.txt
 HONK_WATCH_PID=$HONK_RUN/watch.pid
+if [ -s "$HONK_RUN/bpf-pin-root" ]; then
+    saved_pin=$(cat "$HONK_RUN/bpf-pin-root" 2>/dev/null)
+    case "$saved_pin" in "$HONK_DIR/bpf"|/sys/fs/bpf/honk4magisk|/sys/fs/bpf) HONK_PIN=$saved_pin ;; esac
+fi
 MODDIR=${MODDIR:-/data/adb/modules/honk-android}
 
 # Defaults; honk.conf may override them.
@@ -240,6 +244,12 @@ mountpoint_check() {
 
 mount_bpf() {
     ensure_dirs || die "cannot create $HONK_DIR"
+    if [ "$HONK_PIN" = "/sys/fs/bpf" ]; then
+        printf '%s\\n' "$HONK_PIN" > "$HONK_RUN/bpf-pin-root"
+        printf '0\\n' > "$HONK_RUN/bpf-mounted"
+        log WARN "using shared /sys/fs/bpf; it will never be unmounted by Honk Android"
+        return 0
+    fi
     if mountpoint_check "$HONK_PIN"; then
         case "$HONK_PIN" in
             "$HONK_DIR"/*|/sys/fs/bpf/honk4magisk)
@@ -290,7 +300,7 @@ umount_bpf() {
     if [ "$mounted" = "1" ] && mountpoint_check "$HONK_PIN"; then
         umount "$HONK_PIN" >/dev/null 2>&1 && log INFO "unmounted bpffs at $HONK_PIN"
     fi
-    rm -f "$HONK_RUN/bpf-mounted"
+    rm -f "$HONK_RUN/bpf-mounted" "$HONK_RUN/bpf-pin-root"
 }
 
 save_private_dns() {
