@@ -1,7 +1,7 @@
 
 id=honk-android
 name=Honk Android Edition
-version=0.2.0
-versionCode=200
+version=0.3.0
+versionCode=300
 author=Honk-Android contributors
 description=Android ARM64 Honk transparent proxy. Cellular-only interception, Wi-Fi direct, IPv4/IPv6 support.
