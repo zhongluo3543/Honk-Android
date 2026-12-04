@@ -17,7 +17,7 @@ ip -6 route show table all default 2>/dev/null
 echo "[Cellular candidates]"
 ip -o link show 2>/dev/null | awk -F': ' '$2 ~ /^(rmnet_data[0-9]+|ccmni[0-9]+)$/ {print $2}'
 echo "[Kernel BPF]"
-grep -E 'CONFIG_(BPF|BPF_SYSCALL|BPF_JIT|NET_CLS_BPF|NET_ACT_BPF|NET_SCH_INGRESS)=' /proc/config.gz 2>/dev/null | zcat 2>/dev/null || true
+if [ -r /proc/config.gz ]; then zcat /proc/config.gz 2>/dev/null | grep -E 'CONFIG_(BPF|BPF_SYSCALL|BPF_JIT|NET_CLS_BPF|NET_ACT_BPF|NET_SCH_INGRESS)=' || true; else echo 'Kernel config gzip unavailable'; fi
 echo "[Module files]"
 for f in "$MODDIR/bin/honk-core" "$BASE/config.dae"; do
   [ -e "$f" ] && ls -l "$f" || echo "MISSING: $f"
