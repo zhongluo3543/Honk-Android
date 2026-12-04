@@ -402,7 +402,7 @@ jobs:
 
 
       - name: Adapt eBPF ownership for Android netd and socket marks
-        working-directory: \${{ runner.temp }}/honk
+        working-directory: ${{ runner.temp }}/honk
         shell: bash
         run: |
           set -euo pipefail
@@ -718,7 +718,8 @@ jobs:
             module/action.sh \
             module/scripts/honk-ctl \
             module/scripts/preflight.sh \
-            module/scripts/common.sh
+            module/scripts/common.sh \
+            module/honk.conf
           do
             test -s "$f" || {
               echo "ERROR: missing or empty module script: $f"
@@ -728,6 +729,7 @@ jobs:
             sh -n "$f"
             echo "Shell syntax OK: $f"
           done
+          sh -n module/honk.conf
 
           test -s module/webroot/index.html
           test -s module/webroot/style.css
@@ -833,8 +835,11 @@ jobs:
           unzip -p "$GITHUB_WORKSPACE/Honk-Android-arm64.zip" webroot/app.js > "$RUNNER_TEMP/webui-app.js"
           node --check "$RUNNER_TEMP/webui-app.js"
 
-          grep -q 'get_cellular_if' \
-            "$RUNNER_TEMP/packaged-service.sh"
+          grep -q 'HONK_CELLULAR_ONLY' "$RUNNER_TEMP/common.sh"
+          grep -q 'apply_ipv6_policy' "$RUNNER_TEMP/common.sh"
+          grep -q 'HONK_SKIP_CGROUP' "$RUNNER_TEMP/honk-ctl"
+          grep -q 'mount_bpf' "$RUNNER_TEMP/honk-ctl"
+          sh -n "$RUNNER_TEMP/packaged-honk.conf"
 
           test -s "$out/bin/honk-core"
           unzip -p "$GITHUB_WORKSPACE/Honk-Android-arm64.zip" honk.conf > "$RUNNER_TEMP/packaged-honk.conf"
