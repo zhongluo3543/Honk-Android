@@ -15,6 +15,12 @@ import sys
 
 PATCHES = [
     (
+        "avoid duplicate Rust and Zig musl startup objects during ARM64 linking",
+        "ci/zigcc",
+        "        # rustc passes these for aarch64-linux-gnu; zig's linker driver\n        # rejects them (lld handles the errata workarounds itself).\n        -Wl,--fix-cortex-a53-843419 | -Wl,--fix-cortex-a53-835769) ;;\n        *)",
+        "        # rustc passes these for aarch64-linux-gnu; zig's linker driver\n        # rejects them (lld handles the errata workarounds itself).\n        -Wl,--fix-cortex-a53-843419 | -Wl,--fix-cortex-a53-835769) ;;\n        # Rust's musl target injects its own CRT objects, while Zig's driver\n        # also supplies the target musl CRT. Keep one CRT: use Zig's startup\n        # objects and retain Rust's explicit libraries/compiler_builtins.\n        -nostartfiles) ;;\n        */self-contained/crt1.o | */self-contained/crti.o | */self-contained/crtbegin.o | */self-contained/crtend.o | */self-contained/crtn.o) ;;\n        *)",
+    ),
+    (
         "allow legacy 6.6 kernels behind an explicit environment switch",
         "crates/honk-core/src/ebpf/real/attach.rs",
         """        let version =
