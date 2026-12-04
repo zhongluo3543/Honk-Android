@@ -452,20 +452,20 @@ jobs:
           egress = Path("crates/honk-ebpf/src/egress.rs")
           source = egress.read_text()
           old = """    let mark = skb_mark(ctx);
-                  if (param.dae_socket_mark != 0 && mark == param.dae_socket_mark)
-                          || mark & SKB_MARK_RESERVED_MASK == CLASSIFIED_MARK
+              if (param.dae_socket_mark != 0 && mark == param.dae_socket_mark)
+                  || mark & SKB_MARK_RESERVED_MASK == CLASSIFIED_MARK
           """
           new = """    // Android may leave skb->mark zero for locally generated sockets even
-                  // when SO_MARK is set. Read the socket mark too, or Honk's own dials can
-                  // be redirected back into its TPROXY listener.
-                  let sk = unsafe { (*raw_skb(ctx)).__bindgen_anon_2.sk }
-                          as *const aya_ebpf_bindings::bindings::bpf_sock;
-                  if crate::routing::bpf_sock_is_dae_socket(sk) {
-                          return Err(TC_ACT_OK);
-                  }
-                  let mark = skb_mark(ctx);
-                  if (param.dae_socket_mark != 0 && mark == param.dae_socket_mark)
-                          || mark & SKB_MARK_RESERVED_MASK == CLASSIFIED_MARK
+              // when SO_MARK is set. Read the socket mark too, or Honk's own dials can
+              // be redirected back into its TPROXY listener.
+              let sk = unsafe { (*raw_skb(ctx)).__bindgen_anon_2.sk }
+                  as *const aya_ebpf_bindings::bindings::bpf_sock;
+              if crate::routing::bpf_sock_is_dae_socket(sk) {
+                  return Err(TC_ACT_OK);
+              }
+              let mark = skb_mark(ctx);
+              if (param.dae_socket_mark != 0 && mark == param.dae_socket_mark)
+                  || mark & SKB_MARK_RESERVED_MASK == CLASSIFIED_MARK
           """
           if source.count(old) != 1:
               raise SystemExit("WAN egress socket-mark anchor mismatch")
