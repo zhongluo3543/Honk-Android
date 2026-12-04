@@ -68,6 +68,12 @@ This module never changes Android Private DNS.
 
 Keep the Android Private DNS setting manually disabled as desired.
 
+## Core baseline and Android compatibility
+
+The build is pinned by default to `Glassyiris/honk` commit `2cca36a1170bbe03bb77c84d8a25b831f547901d`, the source revision used by the Honk4Magisk Android module. This baseline predates the newer mandatory TCP SockOps child-proof attach path that fails with `bpf_link_create: EPERM` on this device. Android netd's shared socket-identity cgroup hooks are skipped, so process-name (`pname`) routing is unavailable; ordinary domain/IP routing and the TC/TPROXY datapath remain the intended path. Do not treat a successful build as proof of runtime interception; validate IPv4/IPv6 TCP and UDP, especially IPv6 WebRTC, on-device.
+
+The source ref can be overridden in workflow dispatch, but the default should remain pinned until a newer core has a verified Android-compatible TCP ownership mechanism.
+
 ## Build
 
 The GitHub Actions workflow builds:
