@@ -1,4 +1,3 @@
-
 #!/system/bin/sh
 
 SKIPUNZIP=0
@@ -34,6 +33,7 @@ CONFIG="$BASE/config.dae"
 ui_print "Device ABI: $ARCH"
 ui_print "Android: $ANDROID"
 ui_print "Kernel: $KERNEL"
+ui_print "Module path: $MODPATH"
 
 mkdir -p "$BASE"
 mkdir -p "$BASE/data"
@@ -53,13 +53,25 @@ chmod 0700 "$BASE/data"
 chmod 0700 "$BASE/log"
 chmod 0600 "$CONFIG"
 
-if [ ! -x "$MODPATH/bin/honk-core" ]; then
-    abort "honk-core binary is missing."
+# Some module installers extract files without preserving executable bits.
+# Check that the payload exists first, then set permissions explicitly.
+CORE="$MODPATH/bin/honk-core"
+if [ ! -f "$CORE" ]; then
+    ui_print "ERROR: honk-core file is absent."
+    ui_print "Expected: $CORE"
+    ui_print "Module bin directory:"
+    ls -la "$MODPATH/bin" 2>/dev/null
+    abort "honk-core binary is missing from the module package."
 fi
 
-chmod 0755 "$MODPATH/bin/honk-core"
+chmod 0755 "$CORE" || abort "Cannot set executable permission on honk-core."
+if [ ! -x "$CORE" ]; then
+    ui_print "ERROR: honk-core exists but is not executable."
+    ls -l "$CORE" 2>/dev/null
+    abort "Cannot execute honk-core."
+fi
 
-ui_print "Honk binary found."
+ui_print "Honk binary found and permissions fixed."
 ui_print "Persistent configuration preserved."
 ui_print "Doona will listen on 127.0.0.1:9527."
 ui_print "Private DNS will not be modified."
