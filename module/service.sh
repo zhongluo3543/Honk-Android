@@ -12,8 +12,8 @@ MANUAL_STOP="$BASE/manual-stop"
 INTERVAL=5
 STABLE_COUNT=2
 
-mkdir -p "$BASE" "$BASE/data" "$LOGDIR"
-chmod 0700 "$BASE" "$BASE/data" "$LOGDIR"
+mkdir -p "$BASE" "$BASE/data" "$BASE/run" "$LOGDIR"
+chmod 0700 "$BASE" "$BASE/data" "$BASE/run" "$LOGDIR"
 
 log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
 valid_pid() { case "$1" in ''|*[!0-9]*) return 1;; *) return 0;; esac; }
