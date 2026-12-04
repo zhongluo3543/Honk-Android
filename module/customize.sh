@@ -13,10 +13,18 @@ ARCH="$(getprop ro.product.cpu.abi)"
 BASE="/data/adb/honk-android"
 mkdir -p "$BASE/bin" "$BASE/run" "$BASE/state" "$BASE/bpf" "$BASE/scripts" "$BASE/data" "$BASE/log"
 
-# Stop old engine/watchers before replacing runtime helpers.
+# Preserve an intentional manual stop across upgrades, then stop old runtimes.
+WAS_STOPPED=0
+[ -f "$BASE/run/stopped" ] && WAS_STOPPED=1
+[ -f "$BASE/manual-stop" ] && WAS_STOPPED=1
 if [ -x "$BASE/scripts/honk-ctl" ]; then
     "$BASE/scripts/honk-ctl" stop >/dev/null 2>&1
 fi
+for pidfile in "$BASE/honk.pid" "$BASE/watcher.pid"; do
+    [ -s "$pidfile" ] || continue
+    oldpid="$(cat "$pidfile" 2>/dev/null)"
+    case "$oldpid" in ''|*[!0-9]*) ;; *) kill -TERM "$oldpid" 2>/dev/null ;; esac
+done
 
 for f in common.sh preflight.sh honk-ctl; do
     [ -s "$MODPATH/scripts/$f" ] || abort "Missing runtime helper: $MODPATH/scripts/$f"
@@ -43,6 +51,12 @@ fi
 chmod 0755 "$BASE/bin/honk-core"
 chmod 0700 "$BASE" "$BASE/run" "$BASE/state" "$BASE/bpf" "$BASE/data" "$BASE/log"
 chmod 0600 "$BASE/config.dae" "$BASE/honk.conf"
+rm -f "$BASE/honk.pid" "$BASE/watcher.pid" "$BASE/manual-stop"
+if [ "$WAS_STOPPED" = "1" ]; then
+    : > "$BASE/run/stopped"
+else
+    rm -f "$BASE/run/stopped"
+fi
 
 # Explicitly repair executable bits; some root managers ignore ZIP modes.
 set_perm_recursive "$MODPATH" 0 0 0755 0644 2>/dev/null
