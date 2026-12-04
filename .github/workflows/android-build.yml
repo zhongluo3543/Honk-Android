@@ -401,6 +401,79 @@ jobs:
           PY
 
 
+      - name: Adapt eBPF ownership for Android netd and socket marks
+        working-directory: \${{ runner.temp }}/honk
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 <<'PY'
+          from pathlib import Path
+
+          attach = Path("crates/honk-core/src/ebpf/real/attach.rs")
+          source = attach.read_text()
+          start = source.index("        let mut cgroup_sock_links = Vec::new();")
+          marker = '        info!("Attached 6 required cgroup programs to {}", cgroup_path);'
+          end = source.index(marker, start) + len(marker)
+          block = source[start:end]
+          block = block.replace(
+              "        let mut cgroup_sock_links = Vec::new();\n"
+              "        let mut cgroup_sock_addr_links = Vec::new();\n",
+              "",
+              1,
+          )
+          block = block.replace(
+              "        let tcp_proof_link = tcp_binding::attach(&mut bpf, &cgroup_file)?;\n",
+              "",
+              1,
+          )
+          block = block.replace(marker, "", 1)
+          if "detect_cgroup_path()" not in block or "cgroup_sock_addr_links.push" not in block:
+              raise SystemExit("cgroup attachment block shape changed; refusing patch")
+          replacement = (
+              "        let mut cgroup_sock_links = Vec::new();\n"
+              "        let mut cgroup_sock_addr_links = Vec::new();\n"
+              "        let skip_cgroup = std::env::var(\"HONK_SKIP_CGROUP\").unwrap_or_default() == \"1\";\n"
+              "        let tcp_proof_link = if skip_cgroup {\n"
+              "            warn!(\"HONK_SKIP_CGROUP=1: Android netd owns shared cgroup hooks; process-name routing and TCP proof are disabled\");\n"
+              "            None\n"
+              "        } else {\n"
+              + block +
+              "            info!(\"Attached 6 required cgroup programs to {}\", cgroup_path);\n"
+              "            Some(tcp_binding::attach(&mut bpf, &cgroup_file)?)\n"
+              "        };\n"
+          )
+          source = source[:start] + replacement + source[end:]
+          old = "            tcp_proof_link: Some(tcp_proof_link),"
+          if source.count(old) != 1:
+              raise SystemExit("tcp_proof_link field anchor mismatch")
+          source = source.replace(old, "            tcp_proof_link,", 1)
+          attach.write_text(source)
+
+          egress = Path("crates/honk-ebpf/src/egress.rs")
+          source = egress.read_text()
+          old = """    let mark = skb_mark(ctx);
+    if (param.dae_socket_mark != 0 && mark == param.dae_socket_mark)
+        || mark & SKB_MARK_RESERVED_MASK == CLASSIFIED_MARK
+"""
+          new = """    // Android may leave skb->mark zero for locally generated sockets even
+    // when SO_MARK is set. Read the socket mark too, or Honk's own dials can
+    // be redirected back into its TPROXY listener.
+    let sk = unsafe { (*raw_skb(ctx)).__bindgen_anon_2.sk }
+        as *const aya_ebpf_bindings::bindings::bpf_sock;
+    if crate::routing::bpf_sock_is_dae_socket(sk) {
+        return Err(TC_ACT_OK);
+    }
+    let mark = skb_mark(ctx);
+    if (param.dae_socket_mark != 0 && mark == param.dae_socket_mark)
+        || mark & SKB_MARK_RESERVED_MASK == CLASSIFIED_MARK
+"""
+          if source.count(old) != 1:
+              raise SystemExit("WAN egress socket-mark anchor mismatch")
+          source = source.replace(old, new, 1)
+          egress.write_text(source)
+          print("Android cgroup skip and socket-mark bypass patches applied")
+          PY
+
       - name: Install native build dependencies
         run: |
           sudo apt-get update
