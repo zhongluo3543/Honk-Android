@@ -627,7 +627,10 @@ jobs:
             module/service.sh \
             module/post-fs-data.sh \
             module/uninstall.sh \
-            module/action.sh
+            module/action.sh \
+            module/scripts/honk-ctl \
+            module/scripts/preflight.sh \
+            module/scripts/common.sh
           do
             test -s "$f" || {
               echo "ERROR: missing or empty module script: $f"
@@ -637,6 +640,14 @@ jobs:
             sh -n "$f"
             echo "Shell syntax OK: $f"
           done
+
+          test -s module/webroot/index.html
+          test -s module/webroot/style.css
+          test -s module/webroot/app.js
+          node --check module/webroot/app.js
+          grep -q 'window.ksu.exec' module/webroot/app.js
+          grep -q 'rmnet_data' module/service.sh
+          grep -q 'Private DNS' module/service.sh
 
           grep -q 'get_cellular_if' module/service.sh
           grep -q 'rmnet_data' module/service.sh
@@ -660,7 +671,7 @@ jobs:
           out="$RUNNER_TEMP/dist/Honk-Android"
 
           rm -rf "$out"
-          mkdir -p "$out/bin" "$out/config" "$out/data"
+          mkdir -p "$out/bin" "$out/config" "$out/data" "$out/scripts" "$out/webroot"
 
           # Root module files
           cp module/module.prop \
@@ -671,6 +682,10 @@ jobs:
              module/action.sh \
              "$out/"
 
+          # Management scripts and KernelSU WebUI assets
+          cp -R module/scripts/. "$out/scripts/"
+          cp -R module/webroot/. "$out/webroot/"
+
           # Default config
           cp module/config.dae "$out/config/config.dae"
 
@@ -679,7 +694,8 @@ jobs:
              "$out/bin/honk-core"
 
           chmod 0755 "$out/bin/honk-core"
-          chmod 0755 "$out/"*.sh
+          chmod 0755 "$out/"*.sh "$out/scripts/honk-ctl" "$out/scripts/preflight.sh"
+          chmod 0644 "$out/scripts/common.sh" "$out/webroot/"*
           chmod 0600 "$out/config/config.dae"
 
           # Build metadata
@@ -707,6 +723,15 @@ jobs:
 
           sh -n "$RUNNER_TEMP/packaged-service.sh"
           sh -n "$RUNNER_TEMP/packaged-action.sh"
+          for f in honk-ctl preflight.sh common.sh; do
+            unzip -p "$GITHUB_WORKSPACE/Honk-Android-arm64.zip" "scripts/$f" > "$RUNNER_TEMP/$f"
+            test -s "$RUNNER_TEMP/$f"
+          done
+          sh -n "$RUNNER_TEMP/honk-ctl"
+          sh -n "$RUNNER_TEMP/preflight.sh"
+          sh -n "$RUNNER_TEMP/common.sh"
+          unzip -p "$GITHUB_WORKSPACE/Honk-Android-arm64.zip" webroot/app.js > "$RUNNER_TEMP/webui-app.js"
+          node --check "$RUNNER_TEMP/webui-app.js"
 
           grep -q 'get_cellular_if' \
             "$RUNNER_TEMP/packaged-service.sh"
