@@ -446,7 +446,7 @@ jobs:
               "            .map_err(|error| anyhow::anyhow!(\"required TCP ownership capture: {error}\"))?;\n"
               "        let tcp_cgroup_file = std::fs::File::open(&tcp_cgroup_path)\n"
               "            .map_err(|error| anyhow::anyhow!(\"open TCP proof cgroup {}: {error}\", tcp_cgroup_path))?;\n"
-              "        let tcp_proof_link = tcp_binding::attach(&mut bpf, &tcp_cgroup_file)?;\n"
+              "        let tcp_proof_link = Some(tcp_binding::attach(&mut bpf, &tcp_cgroup_file)?);\n"
           )
           source = source[:start] + replacement + source[end:]
           old = "            tcp_proof_link: Some(tcp_proof_link),"
