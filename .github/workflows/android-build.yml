@@ -117,11 +117,25 @@ jobs:
           old = "            pktinfo.ipi6_ifindex,"
           assert old in source, "IPv6 ifindex conversion location missing"
           source = source.replace(
-              old,
-              "            pktinfo.ipi6_ifindex as u32,",
+              old,              "            pktinfo.ipi6_ifindex as u32,",
               1
           )
           sockets.write_text(source)
+
+          # Android rootfs is read-only: keep Honk's instance lock on /data.
+          lib = root / "lib.rs"
+          source = lib.read_text()
+          old_lock = 'const INSTANCE_LOCK_PATH: &str = "/run/honk-core.lock";'
+          new_lock = 'const INSTANCE_LOCK_PATH: &str = "/data/adb/honk-android/run/honk-core.lock";'
+          if new_lock not in source:
+              count = source.count(old_lock)
+              if count != 1:
+                  raise SystemExit(
+                      f"instance lock anchor mismatch: expected 1, found {count}"
+                  )
+              source = source.replace(old_lock, new_lock, 1)
+              lib.write_text(source)
+          print("Android writable instance lock path: /data/adb/honk-android/run/honk-core.lock")
 
           print("Android/Linux compatibility patch applied")
           print(f"Modified Rust files: {changed_files}")
@@ -237,8 +251,7 @@ jobs:
           s = p.read_text()
 
           old = "set_mark_result_best_effort(socket.set_mark(mark))"
-          new = """set_mark_result_best_effort({
-              let status = unsafe {
+          new = """set_mark_result_best_effort({              let status = unsafe {
                   libc::setsockopt(
                       std::os::fd::AsRawFd::as_raw_fd(socket),
                       libc::SOL_SOCKET,
@@ -358,7 +371,6 @@ jobs:
 
           s = s.replace(old, new, 1)
           p.write_text(s)
-
           assert new in s
           assert '#[cfg(target_os = "linux")]\n    let _ = libsystemd::daemon::notify' in (
               core / "lib.rs"
@@ -477,8 +489,7 @@ jobs:
           toolchain="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
           test -x "$toolchain/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
           {
-            echo "CC_aarch64-linux-android=$toolchain/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
-            echo "CXX_aarch64-linux-android=$toolchain/aarch64-linux-android${ANDROID_API_LEVEL}-clang++"
+            echo "CC_aarch64-linux-android=$toolchain/aarch64-linux-android${ANDROID_API_LEVEL}-clang"            echo "CXX_aarch64-linux-android=$toolchain/aarch64-linux-android${ANDROID_API_LEVEL}-clang++"
             echo "AR_aarch64-linux-android=$toolchain/llvm-ar"
             echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$toolchain/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
           } >> "$GITHUB_ENV"
@@ -598,7 +609,6 @@ jobs:
             'benchmark_cmake' "${FILES[0]}"
 
           grep -n 'BUILD_TESTING' "${FILES[0]}"
-
       
       - name: Build Honk Core for Android ARM64 (real eBPF + embedded Doona)
         working-directory: ${{ runner.temp }}/honk
@@ -717,7 +727,6 @@ jobs:
 
           test -s "$RUNNER_TEMP/packaged-service.sh"
           test -s "$RUNNER_TEMP/packaged-action.sh"
-
           sh -n "$RUNNER_TEMP/packaged-service.sh"
           sh -n "$RUNNER_TEMP/packaged-action.sh"
           for f in honk-ctl preflight.sh common.sh; do
