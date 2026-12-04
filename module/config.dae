@@ -4,7 +4,7 @@
 # Android Private DNS is not modified by this module.
 
 global {
-    wan_interface: 'rmnet_data4'
+    wan_interface: auto
     log_level: info
     log_file: '/data/adb/honk-android/log/honk.log'
     data_dir: '/data/adb/honk-android/data'
