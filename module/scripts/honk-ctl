@@ -281,6 +281,17 @@ status_engine() {
     printf '  doona:       %s\n' "$(api_url)"
     iface=$(default_iface)
     printf '  wan:         %s\n' "${iface:-none}"
+    if [ "$HONK_CELLULAR_ONLY" = "1" ]; then
+        printf '  cellular-only: enabled (Wi-Fi direct)\\n'
+    else
+        printf '  cellular-only: disabled (follow default network)\\n'
+    fi
+    if [ "$HONK_IPV6_PROXY" = "1" ]; then
+        printf '  IPv6 proxy: enabled\\n'
+    else
+        printf '  IPv6 proxy: disabled (IPv6 direct)\\n'
+    fi
+    printf '  Private DNS management: disabled\\n'
     if detect_vpn; then
         printf '  vpn:         detected\n'
     else
@@ -435,7 +446,7 @@ watch_engine() {
             candidate_count=1
         fi
         if [ "$HONK_WAN_AUTO" = "1" ] && [ -n "$current_iface" ] \
-            && [ "$candidate_count" -ge 6 ]; then
+            && [ "$candidate_count" -ge "$HONK_WAN_STABLE_COUNT" ]; then
             log INFO "default interface stable at $current_iface (was ${last_iface:-none}); restarting honk"
             last_iface=$current_iface
             candidate_iface=""
