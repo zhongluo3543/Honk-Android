@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Checkout Honk-Android packaging
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Checkout official Honk source
         env:
@@ -756,7 +756,7 @@ jobs:
           echo "Honk Android module packaged successfully"
 
       - name: Upload installable module and build metadata
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Honk-Android-arm64
           path: |
