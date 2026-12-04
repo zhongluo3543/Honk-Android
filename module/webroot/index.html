@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Honk Android</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell">
+    <header><div><p class="eyebrow">ANDROID ROOT MODULE</p><h1>Honk <span>Android</span></h1><p class="sub">蜂窝数据代理 · Wi-Fi 直连</p></div><button id="refresh" class="quiet">刷新状态</button></header>
+    <section class="status panel">
+      <div class="status-head"><div><span id="dot" class="dot"></span><strong id="state">正在读取状态</strong></div><small id="updated">—</small></div>
+      <pre id="status">等待 KernelSU WebUI 接口…</pre>
+      <div class="actions">
+        <button data-command="start">启动</button>
+        <button data-command="restart">重启</button>
+        <button data-command="stop" class="danger">停止</button>
+        <button data-command="diag" class="quiet">网络诊断</button>
+      </div>
+    </section>
+    <section class="grid">
+      <article class="panel"><h2>网络策略</h2><ul><li>仅选择 rmnet_dataN / ccmniN 蜂窝接口</li><li>Wi-Fi 接口不作为代理 WAN</li><li>接口稳定变化后自动重启 Honk</li><li>Android Private DNS 不由模块修改</li></ul></article>
+      <article class="panel"><h2>持久化位置</h2><p><code>/data/adb/honk-android/</code></p><p>配置、节点数据与日志在模块升级时保留。</p><p><a href="http://127.0.0.1:9527/ui/">打开 Doona 面板 ↗</a></p></article>
+    </section>
+    <section class="panel"><h2>运行日志</h2><button id="logs" class="quiet">读取最近日志</button><pre id="log">点击读取日志</pre></section>
+    <footer>管理页面不代表 IPv6 / UDP / WebRTC 已通过实机验证。请单独测试 IPv4、IPv6 与 WebRTC 出口。</footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
