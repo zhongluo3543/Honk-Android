@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: honk-android-\${{ github.ref }}
+  group: honk-android-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -47,10 +47,10 @@ jobs:
 
       - name: Fetch the Honk4Magisk-tested source revision
         env:
-          HONK_REF: \${{ inputs.honk_ref || '2cca36a1170bbe03bb77c84d8a25b831f547901d' }}
+          HONK_REF: ${{ inputs.honk_ref || '2cca36a1170bbe03bb77c84d8a25b831f547901d' }}
         run: |
           set -euo pipefail
-          git clone --filter=blob:none "https://github.com/\${HONK_SOURCE_REPO}.git" "$RUNNER_TEMP/honk"
+          git clone --filter=blob:none "https://github.com/${HONK_SOURCE_REPO}.git" "$RUNNER_TEMP/honk"
           git -C "$RUNNER_TEMP/honk" fetch --depth=1 origin "$HONK_REF"
           git -C "$RUNNER_TEMP/honk" checkout --detach FETCH_HEAD
           echo "HONK_SHA=$(git -C "$RUNNER_TEMP/honk" rev-parse HEAD)" >> "$GITHUB_ENV"
@@ -72,36 +72,36 @@ jobs:
       - name: Install pinned Rust stable and musl target
         run: |
           set -euo pipefail
-          rustup toolchain install "\${{ steps.tc.outputs.stable }}" \
+          rustup toolchain install "${{ steps.tc.outputs.stable }}" \
             --profile minimal --component rustfmt --component clippy \
             --target "$HONK_TARGET"
-          rustup run "\${{ steps.tc.outputs.stable }}" rustc --version
+          rustup run "${{ steps.tc.outputs.stable }}" rustc --version
 
       - name: Install pinned Rust nightly for eBPF
         run: |
           set -euo pipefail
-          rustup toolchain install "\${{ steps.tc.outputs.ebpf }}" \
+          rustup toolchain install "${{ steps.tc.outputs.ebpf }}" \
             --profile minimal --component rust-src --component llvm-tools
-          rustup run "\${{ steps.tc.outputs.ebpf }}" rustc --version
+          rustup run "${{ steps.tc.outputs.ebpf }}" rustc --version
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            \${{ runner.temp }}/honk -> target
-            \${{ runner.temp }}/honk/crates/honk-ebpf -> target
+            ${{ runner.temp }}/honk -> target
+            ${{ runner.temp }}/honk/crates/honk-ebpf -> target
 
       - name: Install pinned bpf-linker
         run: |
           set -euo pipefail
           source "$RUNNER_TEMP/honk/.github/ci/pins.env"
           curl -fsSL --retry 3 -o /tmp/bpf-linker.tar.zst \
-            "https://github.com/aya-rs/bpf-linker/releases/download/v\${BPF_LINKER_VERSION}/bpf-linker-x86_64-unknown-linux-musl.tar.zst"
-          echo "\${BPF_LINKER_SHA256}  /tmp/bpf-linker.tar.zst" | sha256sum -c -
+            "https://github.com/aya-rs/bpf-linker/releases/download/v${BPF_LINKER_VERSION}/bpf-linker-x86_64-unknown-linux-musl.tar.zst"
+          echo "${BPF_LINKER_SHA256}  /tmp/bpf-linker.tar.zst" | sha256sum -c -
           zstd -dc /tmp/bpf-linker.tar.zst | tar -xf - -C "$HOME/.cargo/bin"
           bpf-linker --version
 
       - name: Build real eBPF object
-        working-directory: \${{ runner.temp }}/honk/crates/honk-ebpf
+        working-directory: ${{ runner.temp }}/honk/crates/honk-ebpf
         run: |
           set -euo pipefail
           cargo build --release -Zbuild-std=core --target bpfel-unknown-none
@@ -113,7 +113,7 @@ jobs:
           version: 0.14.1
 
       - name: Fetch embedded Doona UI
-        working-directory: \${{ runner.temp }}/honk
+        working-directory: ${{ runner.temp }}/honk
         run: |
           set -euo pipefail
           dir=$(ci/fetch-doona.sh)
@@ -121,7 +121,7 @@ jobs:
           echo "HONK_DOONA_DIR=$dir" >> "$GITHUB_ENV"
 
       - name: Build the pinned Honk core for ARM64 (musl, real eBPF, embedded Doona)
-        working-directory: \${{ runner.temp }}/honk
+        working-directory: ${{ runner.temp }}/honk
         env:
           RUSTFLAGS: ""
           CARGO_ENCODED_RUSTFLAGS: ""
@@ -134,14 +134,14 @@ jobs:
           export ZIGCC_TARGET="aarch64-linux-musl"
           L=$(printf '%s' "$T" | tr '-' '_')
           U=$(printf '%s' "$T" | tr 'a-z-' 'A-Z_')
-          eval "export CC_\${L}=\$PWD/ci/zigcc"
-          eval "export CXX_\${L}=\$PWD/ci/zigcxx"
-          eval "export CARGO_TARGET_\${U}_LINKER=\$PWD/ci/zigcc"
-          eval "export CARGO_TARGET_\${U}_RUSTFLAGS='-C link-self-contained=no'"
+          eval "export CC_${L}=\$PWD/ci/zigcc"
+          eval "export CXX_${L}=\$PWD/ci/zigcxx"
+          eval "export CARGO_TARGET_${U}_LINKER=\$PWD/ci/zigcc"
+          eval "export CARGO_TARGET_${U}_RUSTFLAGS='-C link-self-contained=no'"
           export BINDGEN_EXTRA_CLANG_ARGS="$(ci/zig-bindgen-env "$ZIGCC_TARGET")"
           cargo build --release -p honk-core --no-default-features \
             --features clash-api,ebpf,rprx,native-ui --target "$T"
-          cp "target/\${T}/release/honk-core" "$RUNNER_TEMP/honk-core"
+          cp "target/${T}/release/honk-core" "$RUNNER_TEMP/honk-core"
           chmod 0755 "$RUNNER_TEMP/honk-core"
           file "$RUNNER_TEMP/honk-core"
           readelf -h "$RUNNER_TEMP/honk-core" | grep -q 'AArch64'
