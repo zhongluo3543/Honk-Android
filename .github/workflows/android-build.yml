@@ -738,9 +738,11 @@ jobs:
           grep -q 'rmnet_data' module/scripts/common.sh
           grep -q 'default_iface' module/scripts/common.sh
           grep -q 'Private DNS' module/honk.conf
+          grep -q 'HONK_MANAGE_PRIVATE_DNS=0' module/honk.conf
 
           grep -q 'nfqueue_enable: false' module/config.dae
           grep -q '127.0.0.1:9527' module/config.dae
+          grep -q 'so_mark_from_dae: 0x200000' module/config.dae
 
           test -s module/module.prop
           test -s module/config.dae
