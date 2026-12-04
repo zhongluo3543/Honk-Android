@@ -423,7 +423,7 @@ apply_ipv6_policy() {
             if (enabled != "1") {
                 print "    # HONK-ANDROID IPV6 POLICY BEGIN"
                 print "    # IPv6 proxy disabled: all IPv6 destinations stay direct."
-                print "    dip(::/0) -> direct"
+                print "    dip('::/0') -> direct"
                 print "    # HONK-ANDROID IPV6 POLICY END"
             }
             inserted=1
