@@ -60,6 +60,9 @@ source_conf() {
     if [ -f "$HONK_DIR/honk.conf" ]; then
         . "$HONK_DIR/honk.conf"
     fi
+    # This Android build never manages Private DNS, even if an old settings
+    # file from another module version contains HONK_MANAGE_PRIVATE_DNS=1.
+    HONK_MANAGE_PRIVATE_DNS=0
     : "${HONK_ALLOW_LEGACY_KERNEL:=1}"
     : "${HONK_SKIP_CGROUP:=1}"
     : "${HONK_MANAGE_PRIVATE_DNS:=0}"
