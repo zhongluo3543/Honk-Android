@@ -13,7 +13,7 @@ usage() {
 honk4magisk control
 
   honk-ctl start [--boot]   validate, start honk-core, wait for the API
-  honk-ctl stop             stop the engine and restore Private DNS
+  honk-ctl stop             stop the engine and clean the datapath (Private DNS untouched)
   honk-ctl restart          stop + start
   honk-ctl reload           SIGHUP the running engine (config re-apply)
   honk-ctl status           show a one-screen status
@@ -22,7 +22,7 @@ honk4magisk control
   honk-ctl ui               open doona at 127.0.0.1:9527/ui/ via am
   honk-ctl watch            background VPN/module watcher (used by service.sh)
   honk-ctl unwatch          stop the background watcher
-  honk-ctl repair           unwatch, stop, restore DNS, remove stale datapath/lock
+  honk-ctl repair           unwatch, stop, clean datapath and remove stale locks
   honk-ctl fetch-binary     download HONK_BIN_URL (sha256-checked) if set
   honk-ctl fetch-geo        download geosite.dat/geoip.dat into /data/adb/honk-android
   honk-ctl version          print honk-core --version
