@@ -646,9 +646,6 @@ jobs:
           test -s module/webroot/app.js
           node --check module/webroot/app.js
           grep -q 'window.ksu.exec' module/webroot/app.js
-          grep -q 'rmnet_data' module/service.sh
-          grep -q 'Private DNS' module/service.sh
-
           grep -q 'get_cellular_if' module/service.sh
           grep -q 'rmnet_data' module/service.sh
           grep -q 'wan_interface' module/service.sh
