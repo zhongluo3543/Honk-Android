@@ -102,14 +102,14 @@ start_engine_inner() {
     if have nohup; then
         nohup "$HONK_BIN" \
             --config "$HONK_CONF" \
-            --data-dir "$HONK_DIR" \
+            --data-dir "$HONK_DIR/data" \
             --bpf-pin-root "$HONK_PIN" \
             --log-file "$HONK_LOG" \
             >> "$HONK_SERVICE_LOG" 2>&1 &
     else
         "$HONK_BIN" \
             --config "$HONK_CONF" \
-            --data-dir "$HONK_DIR" \
+            --data-dir "$HONK_DIR/data" \
             --bpf-pin-root "$HONK_PIN" \
             --log-file "$HONK_LOG" \
             >> "$HONK_SERVICE_LOG" 2>&1 &
