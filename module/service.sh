@@ -18,5 +18,9 @@ mkdir -p "$BASE/run" "$BASE/log"
     done
     # Watcher waits for a stable eligible WAN, then runs full preflight,
     # CA preparation, bpffs setup, honk startup and API readiness checks.
-    nohup "$CTL" watch >> "$BASE/log/watch.log" 2>&1 &
+    if command -v nohup >/dev/null 2>&1; then
+        nohup "$CTL" watch >> "$BASE/log/watch.log" 2>&1 &
+    else
+        "$CTL" watch >> "$BASE/log/watch.log" 2>&1 &
+    fi
 ) &
