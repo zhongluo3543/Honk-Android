@@ -1,0 +1,22 @@
+#!/system/bin/sh
+MODDIR="${0%/*}"
+MODDIR="$(CDPATH= cd -- "$MODDIR/.." 2>/dev/null && pwd)"
+SERVICE="$MODDIR/service.sh"
+BASE="/data/adb/honk-android"
+cmd="${1:-status}"
+case "$cmd" in
+  start|restart|stop|status|diag|log)
+    shift 2>/dev/null || true
+    exec "$SERVICE" "$cmd" "$@"
+    ;;
+  preflight)
+    exec "$MODDIR/scripts/preflight.sh"
+    ;;
+  ui)
+    echo "http://127.0.0.1:9527/ui/"
+    ;;
+  *)
+    echo "Usage: honk-ctl {start|stop|restart|status|log [lines]|diag|preflight|ui}"
+    exit 2
+    ;;
+esac
