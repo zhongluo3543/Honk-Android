@@ -1,6 +1,6 @@
 
 # Honk Android Edition
-# Cellular WAN only. Wi-Fi must remain direct.
+# Cellular-only is the default. honk.conf can opt into the selected default network.
 # Android Private DNS is not modified by this module.
 
 global {
