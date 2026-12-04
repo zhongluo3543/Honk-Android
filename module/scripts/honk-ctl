@@ -282,16 +282,16 @@ status_engine() {
     iface=$(default_iface)
     printf '  wan:         %s\n' "${iface:-none}"
     if [ "$HONK_CELLULAR_ONLY" = "1" ]; then
-        printf '  cellular-only: enabled (Wi-Fi direct)\\n'
+        printf '  cellular-only: enabled (Wi-Fi direct)\n'
     else
-        printf '  cellular-only: disabled (follow default network)\\n'
+        printf '  cellular-only: disabled (follow default network)\n'
     fi
     if [ "$HONK_IPV6_PROXY" = "1" ]; then
-        printf '  IPv6 proxy: enabled\\n'
+        printf '  IPv6 proxy: enabled\n'
     else
-        printf '  IPv6 proxy: disabled (IPv6 direct)\\n'
+        printf '  IPv6 proxy: disabled (IPv6 direct)\n'
     fi
-    printf '  Private DNS management: disabled\\n'
+    printf '  Private DNS management: disabled\n'
     if detect_vpn; then
         printf '  vpn:         detected\n'
     else
@@ -586,7 +586,7 @@ set_external_option() {
     case "$value" in 0|1) ;; *) log ERROR "value must be 0 or 1"; return 2 ;; esac
     file="$HONK_DIR/honk.conf"
     [ -f "$file" ] || { log ERROR "settings file missing: $file"; return 1; }
-    tmp="$file.tmp.$"
+    tmp="$file.tmp"
     awk -v key="$variable" -v value="$value" '
         BEGIN { found=0 }
         $0 ~ "^[[:space:]]*" key "=" {
@@ -628,7 +628,7 @@ case "$cmd" in
             set_external_option "${1:-}" "${2:-}"
         else
             source_conf
-            printf 'HONK_IPV6_PROXY=%s\\nHONK_CELLULAR_ONLY=%s\\n' "$HONK_IPV6_PROXY" "$HONK_CELLULAR_ONLY"
+            printf 'HONK_IPV6_PROXY=%s\nHONK_CELLULAR_ONLY=%s\n' "$HONK_IPV6_PROXY" "$HONK_CELLULAR_ONLY"
         fi
         ;;
     version) source_conf; "$HONK_BIN" --version 2>&1 ;;
