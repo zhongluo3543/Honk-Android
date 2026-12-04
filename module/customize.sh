@@ -61,6 +61,8 @@ fi
 # Explicitly repair executable bits; some root managers ignore ZIP modes.
 set_perm_recursive "$MODPATH" 0 0 0755 0644 2>/dev/null
 set_perm_recursive "$BASE" 0 0 0755 0600 2>/dev/null
+chmod 0700 "$BASE" "$BASE/run" "$BASE/state" "$BASE/bpf" "$BASE/data" "$BASE/log"
+chmod 0600 "$BASE/config.dae" "$BASE/honk.conf"
 chmod 0755 "$BASE/scripts/"* "$BASE/bin/honk-core"
 # Add a small root-manager PATH wrapper for terminal use.
 for dir in /data/adb/ksu/bin /data/adb/ap/bin /data/adb/magisk; do
