@@ -16,6 +16,9 @@ global {
     # Android phone-originated WAN deployment.
     # Do not depend on NFQUEUE.
     nfqueue_enable: false
+
+    # Keep outside Android netd's reserved low fwmark bits.
+    so_mark_from_dae: 0x200000
 }
 
 # Add your nodes and routing rules in Doona.
