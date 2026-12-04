@@ -244,18 +244,18 @@ mountpoint_check() {
 
 mount_bpf() {
     ensure_dirs || die "cannot create $HONK_DIR"
+
+    # Never treat Android's shared bpffs root as a private mount.
     if [ "$HONK_PIN" = "/sys/fs/bpf" ]; then
-        printf '%s\\n' "$HONK_PIN" > "$HONK_RUN/bpf-pin-root"
-        printf '0\\n' > "$HONK_RUN/bpf-mounted"
+        printf '%s\n' "$HONK_PIN" > "$HONK_RUN/bpf-pin-root"
+        printf '0\n' > "$HONK_RUN/bpf-mounted"
         log WARN "using shared /sys/fs/bpf; it will never be unmounted by Honk Android"
         return 0
     fi
+
     if mountpoint_check "$HONK_PIN"; then
         case "$HONK_PIN" in
             "$HONK_DIR"/*|/sys/fs/bpf/honk4magisk)
-                # A previous engine may have left pinned maps behind. The
-                # engine is stopped here; a private mount must be recreated
-                # cleanly or the next BPF_OBJ_PIN can return EPERM.
                 log INFO "clearing stale bpffs pins at $HONK_PIN"
                 if [ "$HONK_PIN" = "$HONK_DIR/bpf" ]; then
                     umount "$HONK_PIN" >/dev/null 2>&1
@@ -270,18 +270,22 @@ mount_bpf() {
                 ;;
         esac
         if mountpoint_check "$HONK_PIN"; then
+            printf '%s\n' "$HONK_PIN" > "$HONK_RUN/bpf-pin-root"
             printf '1\n' > "$HONK_RUN/bpf-mounted"
             return 0
         fi
     fi
+
     mkdir -p "$HONK_PIN" 2>/dev/null
     if mount -t bpf bpf "$HONK_PIN" >/dev/null 2>&1; then
+        printf '%s\n' "$HONK_PIN" > "$HONK_RUN/bpf-pin-root"
         printf '1\n' > "$HONK_RUN/bpf-mounted"
         log INFO "mounted bpffs at $HONK_PIN"
         return 0
     fi
+
     # Fall back to a private subdirectory of the system bpffs. Clear only a
-    # path we own; never `rm -rf /sys/fs/bpf/*` (netd owns maps there).
+    # path we own; never remove entries directly under /sys/fs/bpf.
     HONK_PIN=/sys/fs/bpf/honk4magisk
     mkdir -p "$HONK_PIN" 2>/dev/null
     rm -rf "$HONK_PIN"/* 2>/dev/null
@@ -291,13 +295,20 @@ mount_bpf() {
     else
         log WARN "private bpffs mount failed; using $HONK_PIN"
     fi
+    printf '%s\n' "$HONK_PIN" > "$HONK_RUN/bpf-pin-root"
     printf '0\n' > "$HONK_RUN/bpf-mounted"
 }
 
 umount_bpf() {
-    [ -f "$HONK_RUN/bpf-mounted" ] || return 0
+    [ -f "$HONK_RUN/bpf-mounted" ] || { rm -f "$HONK_RUN/bpf-pin-root"; return 0; }
+    if [ -s "$HONK_RUN/bpf-pin-root" ]; then
+        saved_pin=$(cat "$HONK_RUN/bpf-pin-root" 2>/dev/null)
+        case "$saved_pin" in
+            "$HONK_DIR/bpf"|/sys/fs/bpf/honk4magisk|/sys/fs/bpf) HONK_PIN=$saved_pin ;;
+        esac
+    fi
     mounted=$(cat "$HONK_RUN/bpf-mounted" 2>/dev/null)
-    if [ "$mounted" = "1" ] && mountpoint_check "$HONK_PIN"; then
+    if [ "$HONK_PIN" != "/sys/fs/bpf" ] && [ "$mounted" = "1" ] && mountpoint_check "$HONK_PIN"; then
         umount "$HONK_PIN" >/dev/null 2>&1 && log INFO "unmounted bpffs at $HONK_PIN"
     fi
     rm -f "$HONK_RUN/bpf-mounted" "$HONK_RUN/bpf-pin-root"
