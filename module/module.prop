@@ -4,4 +4,4 @@ name=Honk Android Edition
 version=0.4.0
 versionCode=400
 author=Honk-Android contributors
-description=Android ARM64 Honk transparent proxy. Configurable cellular-only and IPv6 proxy policies, Wi-Fi direct, IPv4/IPv6 support.
+description=Android ARM64 Honk transparent proxy. Configurable cellular-only and IPv6 proxy policies, Wi-Fi direct by default, IPv4/IPv6 support.
