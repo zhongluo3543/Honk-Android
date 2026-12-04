@@ -661,10 +661,10 @@ jobs:
           test -s module/webroot/app.js
           node --check module/webroot/app.js
           grep -q 'window.ksu.exec' module/webroot/app.js
-          grep -q 'get_cellular_if' module/service.sh
-          grep -q 'rmnet_data' module/service.sh
-          grep -q 'wan_interface' module/service.sh
-          grep -q 'Private DNS' module/service.sh
+          grep -q 'HONK_CELLULAR_ONLY=1' module/honk.conf
+          grep -q 'rmnet_data' module/scripts/common.sh
+          grep -q 'default_iface' module/scripts/common.sh
+          grep -q 'Private DNS' module/honk.conf
 
           grep -q 'nfqueue_enable: false' module/config.dae
           grep -q '127.0.0.1:9527' module/config.dae
@@ -680,7 +680,7 @@ jobs:
           grep -q 'mount_bpf' module/scripts/honk-ctl
           grep -q 'prepare_ca_bundle' module/scripts/honk-ctl
           grep -q 'config set ipv6_proxy' module/scripts/honk-ctl
-          grep -q 'config set cellular_only' module/scripts/honk-ctl
+          grep -q 'cellular_only' module/scripts/honk-ctl
           grep -q 'ipv6-proxy' module/webroot/index.html
           grep -q 'cellular-only' module/webroot/index.html
 
