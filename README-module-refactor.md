@@ -66,7 +66,7 @@ Android Private DNS is not saved, changed or restored. The module keeps the user
 - Cellular-only is enabled by default.
 - Wi-Fi is not selected as WAN while cellular-only is enabled.
 - If the cellular default route disappears, Honk stops but the watcher stays alive.
-- Interface changes require two stable observations (default: 10 seconds total).
+- Interface changes require two stable observations (about 5 seconds apart by default).
 - Disabling cellular-only follows Android's selected default network and can proxy Wi-Fi.
 - IPv6 proxy disabled means IPv6 is routed direct; it does not turn off IPv6 in Android.
 
