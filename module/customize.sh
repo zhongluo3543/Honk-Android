@@ -62,6 +62,12 @@ fi
 set_perm_recursive "$MODPATH" 0 0 0755 0644 2>/dev/null
 set_perm_recursive "$BASE" 0 0 0755 0600 2>/dev/null
 chmod 0755 "$BASE/scripts/"* "$BASE/bin/honk-core"
+# Add a small root-manager PATH wrapper for terminal use.
+for dir in /data/adb/ksu/bin /data/adb/ap/bin /data/adb/magisk; do
+    [ -d "$dir" ] || continue
+    printf '#!/system/bin/sh\nexec /data/adb/honk-android/scripts/honk-ctl "$@"\n' > "$dir/honk-ctl" 2>/dev/null || continue
+    chmod 0755 "$dir/honk-ctl" 2>/dev/null
+done
 chmod 0755 "$MODPATH/service.sh" "$MODPATH/action.sh" "$MODPATH/post-fs-data.sh" "$MODPATH/uninstall.sh"
 
 ui_print "Runtime installed: $BASE"
