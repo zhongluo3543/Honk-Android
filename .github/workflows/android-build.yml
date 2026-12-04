@@ -671,6 +671,18 @@ jobs:
 
           test -s module/module.prop
           test -s module/config.dae
+          test -s module/honk.conf
+          grep -q 'HONK_CELLULAR_ONLY=1' module/honk.conf
+          grep -q 'HONK_IPV6_PROXY=1' module/honk.conf
+          grep -q 'HONK_MANAGE_PRIVATE_DNS=0' module/honk.conf
+          grep -q 'apply_ipv6_policy' module/scripts/common.sh
+          grep -q 'HONK_SKIP_CGROUP' module/scripts/honk-ctl
+          grep -q 'mount_bpf' module/scripts/honk-ctl
+          grep -q 'prepare_ca_bundle' module/scripts/honk-ctl
+          grep -q 'config set ipv6_proxy' module/scripts/honk-ctl
+          grep -q 'config set cellular_only' module/scripts/honk-ctl
+          grep -q 'ipv6-proxy' module/webroot/index.html
+          grep -q 'cellular-only' module/webroot/index.html
 
           echo "Android module validation passed"
 
@@ -700,6 +712,7 @@ jobs:
 
           # Default config
           cp module/config.dae "$out/config/config.dae"
+          cp module/honk.conf "$out/honk.conf"
 
           # Android ARM64 binary
           cp "$RUNNER_TEMP/honk/target/aarch64-linux-android/release/honk-core" \
@@ -708,7 +721,7 @@ jobs:
           chmod 0755 "$out/bin/honk-core"
           chmod 0755 "$out/"*.sh "$out/scripts/honk-ctl" "$out/scripts/preflight.sh"
           chmod 0644 "$out/scripts/common.sh" "$out/webroot/"*
-          chmod 0600 "$out/config/config.dae"
+          chmod 0600 "$out/config/config.dae" "$out/honk.conf"
 
           # Build metadata
           printf '%s\n' "$HONK_SHA" > "$out/HONK_SOURCE_COMMIT"
@@ -749,6 +762,9 @@ jobs:
             "$RUNNER_TEMP/packaged-service.sh"
 
           test -s "$out/bin/honk-core"
+          unzip -p "$GITHUB_WORKSPACE/Honk-Android-arm64.zip" honk.conf > "$RUNNER_TEMP/packaged-honk.conf"
+          grep -q 'HONK_CELLULAR_ONLY=1' "$RUNNER_TEMP/packaged-honk.conf"
+          grep -q 'HONK_IPV6_PROXY=1' "$RUNNER_TEMP/packaged-honk.conf"
 
           sha256sum "$GITHUB_WORKSPACE/Honk-Android-arm64.zip" \
             > "$GITHUB_WORKSPACE/Honk-Android-arm64.zip.sha256"
