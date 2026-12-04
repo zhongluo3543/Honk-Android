@@ -839,10 +839,9 @@ jobs:
           grep -q 'apply_ipv6_policy' "$RUNNER_TEMP/common.sh"
           grep -q 'HONK_SKIP_CGROUP' "$RUNNER_TEMP/honk-ctl"
           grep -q 'mount_bpf' "$RUNNER_TEMP/honk-ctl"
-          sh -n "$RUNNER_TEMP/packaged-honk.conf"
-
           test -s "$out/bin/honk-core"
           unzip -p "$GITHUB_WORKSPACE/Honk-Android-arm64.zip" honk.conf > "$RUNNER_TEMP/packaged-honk.conf"
+          sh -n "$RUNNER_TEMP/packaged-honk.conf"
           grep -q 'HONK_CELLULAR_ONLY=1' "$RUNNER_TEMP/packaged-honk.conf"
           grep -q 'HONK_IPV6_PROXY=1' "$RUNNER_TEMP/packaged-honk.conf"
 
